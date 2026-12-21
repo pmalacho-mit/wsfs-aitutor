@@ -346,6 +346,35 @@ async def test_search_finds_lines_by_text_or_by_pattern_in_the_files_a_glob_name
     assert bad_regex["ok"] is False and "regular expression" in bad_regex["text"]
 
 
+async def test_a_definition_is_found_by_name_in_every_python_file_and_nowhere_else(
+    test_session: TestSession,
+    test_client: TestClient,
+    test_student: TestStudent,
+    test_student_header: TestStudentHeader,
+    test_workspace: TestWorkspace,
+):
+    me = await _student(test_session, test_client, test_student, test_student_header, test_workspace)
+    await me.create("main.py", BUGGY)
+    src = await me.folder("src")
+    await me.create("stats.py", "class Stats:\n    async def average(self, xs):\n        return 0\n", parent=src)
+    await me.create("notes.md", "def average(xs): is in main.py\n")
+    view = _make_view(test_workspace, test_student.id, await me.snapshot())
+
+    found = await view.find_definition({"name": "average"})
+    assert found["text"].splitlines()[1:] == [
+        "main.py:1: def average(xs):",
+        "src/stats.py:2: async def average(self, xs):",
+    ]
+    assert found["data"] == {"definitions": 2}
+
+    # A call is not a definition, and a longer name is another name.
+    assert (await view.find_definition({"name": "Stats"}))["text"].splitlines()[1:] == ["src/stats.py:1: class Stats:"]
+    assert (await view.find_definition({"name": "avg"}))["text"].startswith("No Python file defines avg")
+
+    not_a_name = await view.find_definition({"name": "average("})
+    assert not_a_name["ok"] is False and "not a Python name" in not_a_name["text"]
+
+
 async def test_the_latest_runs_are_read_with_what_they_printed_and_whether_the_code_has_changed_since(
     test_session: TestSession,
     test_client: TestClient,

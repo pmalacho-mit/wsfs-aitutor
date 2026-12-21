@@ -49,7 +49,7 @@ class _Catalog:
 
 
 CATALOG = _Catalog()
-READS = ["list_files", "read_file", "search_files", "file_history", "read_run_output", "show_lines"]
+READS = ["list_files", "read_file", "search_files", "find_definition", "file_history", "read_run_output", "show_lines"]
 
 
 async def _set(session: TestSession, here: _Here, course: TutorConfig | None = None, activity: TutorConfig | None = None):

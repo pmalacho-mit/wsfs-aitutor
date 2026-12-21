@@ -158,6 +158,21 @@ TOOLS: list[Tool] = [
         },
     ),
     Tool(
+        name="find_definition",
+        description=(
+            "Where a Python function or class is defined: path:line: the `def` or `class` line, "
+            "for every definition of that name in the student's workspace, as it was when they "
+            "asked. Use it before reading a file to find which one to read."
+        ),
+        input_schema={
+            "type": "object",
+            "properties": {
+                "name": {"type": "string", "description": "The function's or class's name: `average`."},
+            },
+            "required": ["name"],
+        },
+    ),
+    Tool(
         name="file_history",
         description=(
             "A file's saved versions, newest first: each one's number, when it was saved, who saved "
@@ -294,7 +309,7 @@ def only_edits(path: str) -> Callable[[dict[str, Any]], Awaitable[dict[str, Any]
 
     return prepare
 
-SERVER_TOOLS = ("list_files", "read_file", "search_files", "file_history", "read_run_output")
+SERVER_TOOLS = ("list_files", "read_file", "search_files", "find_definition", "file_history", "read_run_output")
 """The ones carried out here; the rest go to the browser."""
 
 
@@ -757,6 +772,29 @@ class TutorView:
             matches=len(matches),
         )
 
+    async def find_definition(self, tool_input: dict[str, Any]) -> dict[str, Any]:
+        """`find_definition`: path:line: the line that defines a name, in every Python file."""
+        if not await self._may_read():
+            return _refuse(NO_ACCESS)
+        name = str(tool_input.get("name") or "").strip()
+        if not name.isidentifier():
+            return _refuse(f"{name!r} is not a Python name.")
+        defines = re.compile(rf"^\s*(?:async\s+)?(?:def|class)\s+{re.escape(name)}\b")
+        files = await self.all_files()
+        found: list[str] = []
+        for path in sorted(files.files):
+            file = files.files[path]
+            if not path.endswith(".py") or file.content is None or file.content.kind != "text":
+                continue
+            if file.content.size > MOST_BYTES_READ:
+                continue
+            for number, line in enumerate((await self.text(file) or "").split("\n"), start=1):
+                if defines.match(line):
+                    found.append(f"{path}:{number}: {line.strip()}")
+        if not found:
+            return _ok(f"No Python file defines {name}, {files.as_of}.", definitions=0)
+        return _ok(f"{name} is defined, {files.as_of}:\n" + "\n".join(found), definitions=len(found))
+
     async def file_history(self, tool_input: dict[str, Any]) -> dict[str, Any]:
         """`file_history`: a file's saved versions, newest first."""
         if not await self._may_read():
@@ -861,6 +899,7 @@ def server_tools(view: TutorView) -> Mapping[str, ServerTool]:
         "list_files": view.list_files,
         "read_file": view.read_file,
         "search_files": view.search_files,
+        "find_definition": view.find_definition,
         "file_history": view.file_history,
         "read_run_output": view.read_run_output,
     }

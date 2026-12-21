@@ -256,6 +256,7 @@ when notes are off, `run_python` when the tutor does not run code, and
 | `read_file(path, start_line?, end_line?, version?)` | server | a text file's lines, numbered; at most 400 lines a call, and it says where to read on. An image file (PNG, JPEG, GIF, WebP) comes back as the picture. With `version`, the file as it was at that version |
 | `file_history(path, before_version?)` | server | a file's versions, newest first and numbered from 1 for the oldest: when, by whom, and its size; the newest 20, and `before_version` pages back |
 | `search_files(pattern, regex?, ignore_case?, path_glob?)` | server | matching lines in every text file, as `path:line: text`; at most 50 |
+| `find_definition(name)` | server | where a Python function or class of that name is defined, as `path:line: def ...`, in every Python file |
 | `read_run_output(path?, runs?)` | server | what the latest runs printed (at most 5), whether they raised, and whether the file has changed since |
 | `show_lines(path, start_line, end_line)` | browser | opens the file and highlights the lines on the student's screen |
 | `propose_edit(path, find, replace, why)` | browser | a card with the change and Apply and Dismiss buttons; made at once if the student allows |
